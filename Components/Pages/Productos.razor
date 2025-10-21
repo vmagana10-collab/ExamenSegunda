@@ -1,0 +1,232 @@
+﻿@page "/productos"
+
+<h3>Productos</h3>
+
+<div>
+    <label>Inventario:</label>
+    <input type="number" @bind="nuevoProducto.Inventario" min="1" />
+    @if (errorInventario != null)
+    {
+        <div style="color:red">@errorInventario</div>
+    }
+</div>
+<div>
+    <label>Nombre:</label>
+    <input type="text" @bind="nuevoProducto.Nombre" maxlength="200" />
+    @if (errorNombre != null)
+    {
+        <div style="color:red">@errorNombre</div>
+    }
+</div>
+<div>
+    <label>Departamento:</label>
+    <select @bind="nuevoProducto.Departamento">
+        <option value="">--Seleccione--</option>
+        <option value="Frutas">Frutas</option>
+        <option value="Verduras">Verduras</option>
+        <option value="Lácteos">Lácteos</option>
+    </select>
+    @if (errorDepartamento != null)
+    {
+        <div style="color:red">@errorDepartamento</div>
+    }
+</div>
+
+@if (!editando)
+{
+    <button @onclick="GuardarProducto">Guardar</button>
+}
+else
+{
+    <button @onclick="ActualizarProducto">Actualizar</button>
+    <button @onclick="CancelarEdicion">Cancelar</button>
+}
+
+<h4>Lista de Productos</h4>
+@if (productos.Count == 0)
+{
+    <p>No hay productos registrados.</p>
+}
+else
+{
+    <table border="1" cellpadding="5">
+        <thead>
+            <tr>
+                <th>Inventario</th>
+                <th>Nombre</th>
+                <th>Departamento</th>
+                <th>Acciones</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var p in productos)
+            {
+                <tr>
+                    <td>@p.Inventario</td>
+                    <td>@p.Nombre</td>
+                    <td>@p.Departamento</td>
+                    <td>
+                        <button @onclick="() => EditarProducto(p)">Editar</button>
+                        <button @onclick="() => EliminarProducto(p.Inventario)">Eliminar</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@if (mostrarResumen)
+{
+    <h4>Resumen de existencias</h4>
+    <ul>
+        <li>Frutas: @resumen["Frutas"]</li>
+        <li>Verduras: @resumen["Verduras"]</li>
+        <li>Lácteos: @resumen["Lácteos"]</li>
+    </ul>
+    <button @onclick="OcultarResumen">Regresar</button>
+}
+else
+{
+    <button @onclick="MostrarResumen">Mostrar resumen de existencias</button>
+}
+
+@code {
+    class Producto
+    {
+        public int Inventario { get; set; }
+        public string Nombre { get; set; } = "";
+        public string Departamento { get; set; } = "";
+    }
+
+    List<Producto> productos = new();
+    Producto nuevoProducto = new();
+
+    string? errorInventario = null;
+    string? errorNombre = null;
+    string? errorDepartamento = null;
+
+    bool editando = false;
+    int inventarioEditando = 0;
+
+    bool mostrarResumen = false;
+    Dictionary<string, int> resumen = new() { { "Frutas", 0 }, { "Verduras", 0 }, { "Lácteos", 0 } };
+
+    void GuardarProducto()
+    {
+        Validar();
+
+        if (errorInventario == null && errorNombre == null && errorDepartamento == null)
+        {
+            if (productos.Any(p => p.Inventario == nuevoProducto.Inventario))
+            {
+                errorInventario = "Número de inventario ya existe.";
+                return;
+            }
+
+            productos.Add(new Producto
+            {
+                Inventario = nuevoProducto.Inventario,
+                Nombre = nuevoProducto.Nombre.Trim(),
+                Departamento = nuevoProducto.Departamento
+            });
+
+            nuevoProducto = new Producto();
+        }
+    }
+
+    void EditarProducto(Producto p)
+    {
+        editando = true;
+        inventarioEditando = p.Inventario;
+        nuevoProducto = new Producto
+        {
+            Inventario = p.Inventario,
+            Nombre = p.Nombre,
+            Departamento = p.Departamento
+        };
+        ClearErrors();
+    }
+
+    void ActualizarProducto()
+    {
+        Validar();
+
+        if (errorInventario == null && errorNombre == null && errorDepartamento == null)
+        {
+            var existente = productos.FirstOrDefault(p => p.Inventario == inventarioEditando);
+            if (existente != null)
+            {
+                // Comprobar si nuevo inventario ya existe en otro producto
+                if (nuevoProducto.Inventario != inventarioEditando && productos.Any(p => p.Inventario == nuevoProducto.Inventario))
+                {
+                    errorInventario = "Número de inventario ya existe.";
+                    return;
+                }
+
+                existente.Inventario = nuevoProducto.Inventario;
+                existente.Nombre = nuevoProducto.Nombre.Trim();
+                existente.Departamento = nuevoProducto.Departamento;
+
+                editando = false;
+                inventarioEditando = 0;
+                nuevoProducto = new Producto();
+                ClearErrors();
+            }
+        }
+    }
+
+    void CancelarEdicion()
+    {
+        editando = false;
+        inventarioEditando = 0;
+        nuevoProducto = new Producto();
+        ClearErrors();
+    }
+
+    void EliminarProducto(int inventario)
+    {
+        var p = productos.FirstOrDefault(x => x.Inventario == inventario);
+        if (p != null)
+        {
+            productos.Remove(p);
+        }
+    }
+
+    void MostrarResumen()
+    {
+        resumen["Frutas"] = productos.Count(p => p.Departamento == "Frutas");
+        resumen["Verduras"] = productos.Count(p => p.Departamento == "Verduras");
+        resumen["Lácteos"] = productos.Count(p => p.Departamento == "Lácteos");
+        mostrarResumen = true;
+    }
+
+    void OcultarResumen()
+    {
+        mostrarResumen = false;
+    }
+
+    void Validar()
+    {
+        ClearErrors();
+
+        if (nuevoProducto.Inventario <= 0)
+        {
+            errorInventario = "Debe ser entero positivo mayor a 0";
+        }
+        if (string.IsNullOrWhiteSpace(nuevoProducto.Nombre))
+        {
+            errorNombre = "El nombre no debe ser vacío";
+        }
+        if (string.IsNullOrEmpty(nuevoProducto.Departamento))
+        {
+            errorDepartamento = "Debe seleccionar departamento";
+        }
+    }
+
+    void ClearErrors()
+    {
+        errorInventario = null;
+        errorNombre = null;
+        errorDepartamento = null;
+    }
+}
